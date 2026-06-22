@@ -92,11 +92,28 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
         return acc;
       }, []);
 
-      const profile = combined.find((o: any) => o.userId === currentUser?.id || o.id === currentUser?.id);
+      // Search matching operator using varied ID schemes to avoid wrong fallbacks
+      let profile = combined.find((o: any) => {
+        const uId = currentUser?.id;
+        if (!uId) return false;
+        return (
+          o.userId === uId || 
+          o.id === uId || 
+          uId === `u_op_${o.id}` || 
+          uId === `u_op_${o.userId}` ||
+          o.supportEmail === currentUser?.email ||
+          (currentUser?.fullName && currentUser.fullName.toLowerCase().includes(o.companyName.toLowerCase()))
+        );
+      });
+
+      // If profile not matched by ID but we had active operatorProfile state, preserve it
+      if (!profile && operatorProfile) {
+        profile = combined.find((o: any) => o.id === operatorProfile.id);
+      }
       
       if (profile) {
         setOperatorProfile(profile);
-        loadStats(profile.id);
+        loadStats(profile.id, profile.companyName);
         loadBuses(profile.id);
         loadRoutes();
         loadSupportTickets();
@@ -104,7 +121,7 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
         // Fallback to first operator so screen is never blank if seed role mismatch
         const fbProfile = combined[0];
         setOperatorProfile(fbProfile);
-        loadStats(fbProfile.id);
+        loadStats(fbProfile.id, fbProfile.companyName);
         loadBuses(fbProfile.id);
         loadRoutes();
         loadSupportTickets();
@@ -116,7 +133,7 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
     }
   };
 
-  const loadStats = async (opId: string) => {
+  const loadStats = async (opId: string, companyName?: string) => {
     try {
       const res = await fetch(`/api/operator/stats/${opId}`);
       const data = await res.json();
@@ -127,7 +144,8 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
       
       const localTripsStr = localStorage.getItem("yatra_local_trips");
       const localTrips = (localTripsStr ? JSON.parse(localTripsStr) : []).filter((t: any) => {
-        return t.operatorName === operatorProfile?.companyName || (localBuses.some((b: any) => b.id === t.busId));
+        const cName = companyName || operatorProfile?.companyName;
+        return (cName && t.operatorName.toLowerCase() === cName.toLowerCase()) || (localBuses.some((b: any) => b.id === t.busId));
       });
 
       setStats((prev: any) => {
@@ -243,9 +261,10 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
     setSuccessMessage(`Vehicle "${busPlateNumber}" successfully registered onto your fleet list!`);
     setShowAddBusModal(false);
     setBusPlateNumber("");
+    setActiveSegment("fleet");
     
     loadBuses(operatorProfile.id);
-    loadStats(operatorProfile.id);
+    loadStats(operatorProfile.id, operatorProfile.companyName);
   };
 
   const handleScheduleTrip = async (e: React.FormEvent) => {
@@ -303,7 +322,7 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
 
     setSuccessMessage("Route Daily schedule Published live onto Passenger search results!");
     setShowScheduleModal(false);
-    loadStats(operatorProfile.id);
+    loadStats(operatorProfile.id, operatorProfile.companyName);
   };
 
   // Simulate Exporting data to local sheet client
@@ -360,7 +379,7 @@ export default function OperatorDashboard({ currentUser, setCurrentUser }: Opera
             };
             setCurrentUser(simulatedUser);
             setOperatorProfile(targetProfile);
-            loadStats(targetProfile.id);
+            loadStats(targetProfile.id, targetProfile.companyName);
             loadBuses(targetProfile.id);
             loadRoutes();
             loadSupportTickets();
