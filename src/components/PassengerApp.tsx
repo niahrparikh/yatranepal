@@ -178,7 +178,17 @@ export default function PassengerApp({ currentUser, setCurrentUser, onSelectWork
     try {
       const res = await fetch(`/api/trips`);
       const data = await res.json();
-      const taxis = data.filter((t: any) => t.id.startsWith("tx_") || t.busType.includes("PRIVATE") || t.busType.includes("SHARED_CAB"));
+      
+      // Load local trips
+      const localTripsStr = localStorage.getItem("yatra_local_trips");
+      const localTrips = localTripsStr ? JSON.parse(localTripsStr) : [];
+      
+      const allTrips = [...data, ...localTrips].reduce((acc: any[], cur: any) => {
+        if (!acc.some(t => t.id === cur.id)) acc.push(cur);
+        return acc;
+      }, []);
+
+      const taxis = allTrips.filter((t: any) => t.id.startsWith("tx_") || t.busType.includes("PRIVATE") || t.busType.includes("SHARED_CAB"));
       setTaxiTrips(taxis);
     } catch (e) {
       console.error(e);
@@ -192,7 +202,30 @@ export default function PassengerApp({ currentUser, setCurrentUser, onSelectWork
     try {
       const res = await fetch(`/api/trips?from=${fromCity}&to=${toCity}&date=${selectedDate}`);
       const data = await res.json();
-      setSearchedTrips(data);
+      
+      // Load local trips
+      const localTripsStr = localStorage.getItem("yatra_local_trips");
+      const localTrips = localTripsStr ? JSON.parse(localTripsStr) : [];
+      
+      // Filter local trips matching criteria
+      const matchingLocal = localTrips.filter((t: any) => {
+        const matchesFrom = t.fromCity.toLowerCase() === fromCity.toLowerCase();
+        const matchesTo = t.toCity.toLowerCase() === toCity.toLowerCase();
+        
+        // Date comparison (check if same calendar day)
+        const depDate = new Date(t.departureTime);
+        const selDate = new Date(selectedDate);
+        const matchesDate = depDate.toDateString() === selDate.toDateString();
+        
+        return matchesFrom && matchesTo && matchesDate;
+      });
+
+      const allTrips = [...data, ...matchingLocal].reduce((acc: any[], cur: any) => {
+        if (!acc.some(t => t.id === cur.id)) acc.push(cur);
+        return acc;
+      }, []);
+
+      setSearchedTrips(allTrips);
     } catch (e) {
       console.error(e);
     } finally {
