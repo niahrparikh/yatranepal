@@ -3,7 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { 
-  User, Operator, Driver, Bus, Route, Trip, Booking, Coupon, SupportTicket, Notification, Review 
+  User, Operator, Driver, Bus, Route, Trip, Booking, Coupon, SupportTicket, Notification, Review, TaxiCompany 
 } from "./src/types";
 
 // Initialize express app
@@ -47,6 +47,14 @@ let users: User[] = [
 let operators: Operator[] = [
   { id: "op_1", userId: "u_3", companyName: "Nepal Yatayat Pvt Ltd", panNumber: "123456789", isApproved: true, supportEmail: "support@nepalyatayat.com", createdAt: new Date().toISOString() },
   { id: "op_2", userId: "u_7", companyName: "Koshi Premium Travels", panNumber: "987654321", isApproved: false, supportEmail: "koshi.premium@gmail.com", createdAt: new Date().toISOString() }
+];
+
+// Mock Taxi Companies
+let taxiCompanies: TaxiCompany[] = [
+  { id: "txop_1", companyName: "Ryde Nepal-India Cabs", panNumber: "554433221", supportEmail: "support@rydenepal.com", contactPhone: "9801122335", isApproved: true, createdAt: new Date().toISOString() },
+  { id: "txop_2", companyName: "Sherpa Cross-Border Transit", panNumber: "667788990", supportEmail: "info@sherpatransit.com", contactPhone: "9851112233", isApproved: true, createdAt: new Date().toISOString() },
+  { id: "txop_3", companyName: "Mithila Border Cabs", panNumber: "443322115", supportEmail: "mithila@cabs.com", contactPhone: "9812456789", isApproved: true, createdAt: new Date().toISOString() },
+  { id: "txop_4", companyName: "Himalayan Ridge Riders", panNumber: "778899112", supportEmail: "contact@himalayanriders.com", contactPhone: "9861654321", isApproved: true, createdAt: new Date().toISOString() }
 ];
 
 // Mock Drivers
@@ -760,6 +768,68 @@ app.post("/api/admin/operators-approve", (req, res) => {
   });
 
   res.json({ message: "Operator company approved successfully!", operator });
+});
+
+// Admin Direct creation & removal of Bus Operator Companies
+app.post("/api/admin/operators-add-direct", (req, res) => {
+  const { companyName, panNumber, supportEmail } = req.body;
+  if (!companyName || !panNumber) {
+    return res.status(400).json({ error: "Company name and PAN number are required" });
+  }
+  const newOp: Operator = {
+    id: generateId("op"),
+    userId: "u_admin_created",
+    companyName,
+    panNumber,
+    isApproved: true,
+    supportEmail: supportEmail || `support@${companyName.toLowerCase().replace(/\s+/g, '')}.com`,
+    createdAt: new Date().toISOString()
+  };
+  operators.push(newOp);
+  res.json({ message: "Bus operator company added successfully", operator: newOp });
+});
+
+app.delete("/api/admin/operators-remove/:id", (req, res) => {
+  const { id } = req.params;
+  const exists = operators.find(op => op.id === id);
+  if (!exists) {
+    return res.status(404).json({ error: "Operator company not found in database" });
+  }
+  operators = operators.filter(op => op.id !== id);
+  res.json({ message: "Bus operator company removed successfully", operatorId: id });
+});
+
+// Admin Taxi Companies management endpoints
+app.get("/api/admin/taxi-companies", (req, res) => {
+  res.json(taxiCompanies);
+});
+
+app.post("/api/admin/taxi-companies-add-direct", (req, res) => {
+  const { companyName, panNumber, supportEmail, contactPhone } = req.body;
+  if (!companyName || !panNumber) {
+    return res.status(400).json({ error: "Company name and PAN number are required" });
+  }
+  const newTaxiCompany: TaxiCompany = {
+    id: generateId("txop"),
+    companyName,
+    panNumber,
+    supportEmail: supportEmail || `support@${companyName.toLowerCase().replace(/\s+/g, '')}.com`,
+    contactPhone: contactPhone || "9800000000",
+    isApproved: true,
+    createdAt: new Date().toISOString()
+  };
+  taxiCompanies.push(newTaxiCompany);
+  res.json({ message: "Taxi operator company added successfully", company: newTaxiCompany });
+});
+
+app.delete("/api/admin/taxi-companies-remove/:id", (req, res) => {
+  const { id } = req.params;
+  const exists = taxiCompanies.find(tc => tc.id === id);
+  if (!exists) {
+    return res.status(404).json({ error: "Taxi company not found in database" });
+  }
+  taxiCompanies = taxiCompanies.filter(tc => tc.id !== id);
+  res.json({ message: "Taxi operator company removed successfully", companyId: id });
 });
 
 app.get("/api/admin/drivers", (req, res) => {

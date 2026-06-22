@@ -143,3 +143,13 @@ export interface Review {
   comment: string;
   createdAt: string;
 }
+
+export interface TaxiCompany {
+  id: string;
+  companyName: string;
+  panNumber: string;
+  supportEmail: string;
+  contactPhone: string;
+  isApproved: boolean;
+  createdAt: string;
+}

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { 
-  Users, CheckCircle2, AlertCircle, TrendingUp, Sparkles, Plus, Wallet, ShieldAlert, Check 
+  Users, CheckCircle2, AlertCircle, TrendingUp, Sparkles, Plus, Wallet, ShieldAlert, Check, Trash2, Building, Car 
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { User, Operator, Driver, Coupon } from "../types";
+import { User, Operator, Driver, Coupon, TaxiCompany } from "../types";
 
 interface SuperAdminPanelProps {
   currentUser: User | null;
@@ -14,7 +14,19 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
   const [operatorList, setOperatorList] = useState<Operator[]>([]);
   const [driverList, setDriverList] = useState<Driver[]>([]);
   const [couponList, setCouponList] = useState<Coupon[]>([]);
+  const [taxiCompanyList, setTaxiCompanyList] = useState<TaxiCompany[]>([]);
   
+  // New Bus operator form
+  const [busOpName, setBusOpName] = useState("");
+  const [busOpPan, setBusOpPan] = useState("");
+  const [busOpEmail, setBusOpEmail] = useState("");
+
+  // New Taxi operator form
+  const [taxiOpName, setTaxiOpName] = useState("");
+  const [taxiOpPan, setTaxiOpPan] = useState("");
+  const [taxiOpEmail, setTaxiOpEmail] = useState("");
+  const [taxiOpPhone, setTaxiOpPhone] = useState("");
+
   // Custom Analytics States
   const [metrics, setMetrics] = useState({
     totalUsers: 0,
@@ -34,7 +46,7 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
   // Refund tracking for cancellation payout approvals
   const [refundBookings, setRefundBookings] = useState<any[]>([]);
 
-  const [segment, setSegment] = useState<"pending" | "coupons" | "payouts">("pending");
+  const [segment, setSegment] = useState<"pending" | "coupons" | "payouts" | "companies">("pending");
   const [statusMessage, setStatusMessage] = useState("");
 
   useEffect(() => {
@@ -59,6 +71,11 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
       const resCp = await fetch("/api/admin/coupons");
       const listCp = await resCp.json();
       setCouponList(listCp);
+
+      // Find Taxi Companies
+      const resTc = await fetch("/api/admin/taxi-companies");
+      const listTc = await resTc.json();
+      setTaxiCompanyList(listTc);
 
       // Find Analytics metrics
       const resMt = await fetch("/api/admin/analytics");
@@ -124,6 +141,100 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
       if (res.ok) {
         setStatusMessage(`Refund issued for Ticket ${bkId}. Dispatched payouts to Khalti/eSewa.`);
         fetchAdminData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const addBusOperator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!busOpName || !busOpPan) return;
+    try {
+      const res = await fetch("/api/admin/operators-add-direct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: busOpName,
+          panNumber: busOpPan,
+          supportEmail: busOpEmail
+        })
+      });
+      if (res.ok) {
+        setStatusMessage(`Bus Operator "${busOpName}" registered successfully!`);
+        setBusOpName("");
+        setBusOpPan("");
+        setBusOpEmail("");
+        fetchAdminData();
+      } else {
+        const errData = await res.json();
+        setStatusMessage(`Error: ${errData.error || "Could not add operator"}`);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const removeBusOperator = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to remove the Bus Operator "${name}"?`)) return;
+    try {
+      const res = await fetch(`/api/admin/operators-remove/${id}`, {
+        method: "DELETE"
+      });
+      if (res.ok) {
+        setStatusMessage(`Bus Operator "${name}" removed successfully.`);
+        fetchAdminData();
+      } else {
+        const errData = await res.json();
+        setStatusMessage(`Error: ${errData.text || "Could not remove Bus Operator"}`);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const addTaxiCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taxiOpName || !taxiOpPan) return;
+    try {
+      const res = await fetch("/api/admin/taxi-companies-add-direct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: taxiOpName,
+          panNumber: taxiOpPan,
+          supportEmail: taxiOpEmail,
+          contactPhone: taxiOpPhone
+        })
+      });
+      if (res.ok) {
+        setStatusMessage(`Taxi Company "${taxiOpName}" registered successfully!`);
+        setTaxiOpName("");
+        setTaxiOpPan("");
+        setTaxiOpEmail("");
+        setTaxiOpPhone("");
+        fetchAdminData();
+      } else {
+        const errData = await res.json();
+        setStatusMessage(`Error: ${errData.error || "Could not add taxi company"}`);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const removeTaxiCompany = async (id: string, name: string) => {
+    if (!window.confirm(`Are you sure you want to remove the Taxi Company "${name}"?`)) return;
+    try {
+      const res = await fetch(`/api/admin/taxi-companies-remove/${id}`, {
+        method: "DELETE"
+      });
+      if (res.ok) {
+        setStatusMessage(`Taxi Company "${name}" removed successfully.`);
+        fetchAdminData();
+      } else {
+        const errData = await res.json();
+        setStatusMessage(`Error: ${errData.text || "Could not remove Taxi Company"}`);
       }
     } catch (err) {
       console.error(err);
@@ -308,6 +419,15 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
             }`}
           >
             💸 Cash Refund Payouts ({refundBookings.length})
+          </button>
+
+          <button
+            onClick={() => setSegment("companies")}
+            className={`w-full text-left font-medium text-xs py-2.5 px-4 rounded-xl flex items-center gap-2.5 transition-all ${
+              segment === "companies" ? "bg-slate-900 text-white" : "hover:bg-gray-100 text-gray-600"
+            }`}
+          >
+            🏢 Operator Companies ({operatorList.length + taxiCompanyList.length})
           </button>
         </div>
 
@@ -509,6 +629,243 @@ export default function SuperAdminPanel({ currentUser, setCurrentUser }: SuperAd
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Segment: Operator Companies (Add and Remove Bus/Taxi Operators) */}
+          {segment === "companies" && (
+            <div className="space-y-8 animate-in fade-in duration-200">
+              
+              {/* Top info heading */}
+              <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
+                <h4 className="font-bold text-gray-900 text-sm flex items-center gap-2">
+                  <Building className="h-4.5 w-4.5 text-zinc-700" />
+                  Operator Directory & License Desk
+                </h4>
+                <p className="text-xs text-gray-500 mt-1">
+                  Create, list, and decommission licensed transit operators across Nepal. Removing a company revokes its authorization and suspends live schedules.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                
+                {/* COLUMN 1: BUS OPERATOR COMPANIES */}
+                <div className="bg-white border border-gray-150 rounded-2xl p-5 shadow-sm space-y-6">
+                  <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                    <div>
+                      <h4 className="font-black text-gray-900 text-sm flex items-center gap-1.5">
+                        <Building className="h-4 w-4 text-emerald-600" />
+                        Bus Operator Companies
+                      </h4>
+                      <p className="text-[10px] text-gray-400 font-medium mt-0.5">Manage heavy road fleet entities</p>
+                    </div>
+                    <span className="text-xs bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">
+                      {operatorList.length} Active
+                    </span>
+                  </div>
+
+                  {/* Add Bus Operator Form */}
+                  <form onSubmit={addBusOperator} className="bg-gray-50/70 border border-gray-100 p-4 rounded-xl space-y-3">
+                    <p className="text-[10px] font-bold text-gray-400 text-slate-500 uppercase tracking-wider">Register Bus Operator</p>
+                    
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Company Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Sajha Yatayat"
+                          value={busOpName}
+                          onChange={(e) => setBusOpName(e.target.value)}
+                          className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full font-semibold text-slate-800"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">PAN Registration *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="9 Digits PAN"
+                            value={busOpPan}
+                            onChange={(e) => setBusOpPan(e.target.value)}
+                            className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full font-mono text-slate-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Support Email</label>
+                          <input
+                            type="email"
+                            placeholder="support@company.com"
+                            value={busOpEmail}
+                            onChange={(e) => setBusOpEmail(e.target.value)}
+                            className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full text-slate-800"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-slate-950 text-white font-bold text-[10px] uppercase tracking-wider py-2 px-3 rounded-lg cursor-pointer transition-all flex items-center justify-center gap-1"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Save Bus Operator
+                    </button>
+                  </form>
+
+                  {/* Bus Operator List */}
+                  <div className="space-y-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Registered Companies</p>
+                    
+                    {operatorList.length === 0 ? (
+                      <p className="text-xs text-gray-400 italic py-2">No registered bus operators.</p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                        {operatorList.map((op) => (
+                          <div key={op.id} className="p-3 bg-white border border-gray-100 rounded-xl flex justify-between items-center shadow-xs text-xs hover:border-gray-200 transition-all">
+                            <div className="space-y-0.5">
+                              <h5 className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                                {op.companyName}
+                                {op.isApproved && (
+                                  <span className="text-[9px] bg-emerald-50 text-emerald-600 border border-emerald-100 px-1 py-0.2 rounded font-bold">Verified</span>
+                                )}
+                              </h5>
+                              <p className="text-[10px] text-gray-500 font-mono">PAN: {op.panNumber}</p>
+                              {op.supportEmail && (
+                                <p className="text-[10px] text-gray-400 font-medium">Email: {op.supportEmail}</p>
+                              )}
+                            </div>
+
+                            <button
+                              onClick={() => removeBusOperator(op.id, op.companyName)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title="Delete Bus Operator Company"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* COLUMN 2: TAXI OPERATOR COMPANIES */}
+                <div className="bg-white border border-gray-150 rounded-2xl p-5 shadow-sm space-y-6">
+                  <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                    <div>
+                      <h4 className="font-black text-gray-900 text-sm flex items-center gap-1.5">
+                        <Car className="h-4 w-4 text-indigo-600" />
+                        Taxi Operator Companies
+                      </h4>
+                      <p className="text-[10px] text-gray-400 font-medium mt-0.5">Manage cross-border cab services</p>
+                    </div>
+                    <span className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-full border border-indigo-100">
+                      {taxiCompanyList.length} Active
+                    </span>
+                  </div>
+
+                  {/* Add Taxi Operator Form */}
+                  <form onSubmit={addTaxiCompany} className="bg-gray-50/70 border border-gray-100 p-4 rounded-xl space-y-3">
+                    <p className="text-[10px] font-bold text-slate-550 uppercase tracking-wider">Register Taxi Company</p>
+                    
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Company Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Kathmandu Luxury Cabs"
+                          value={taxiOpName}
+                          onChange={(e) => setTaxiOpName(e.target.value)}
+                          className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full font-semibold text-slate-800"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="col-span-1">
+                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">PAN *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="PAN"
+                            value={taxiOpPan}
+                            onChange={(e) => setTaxiOpPan(e.target.value)}
+                            className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full font-mono text-slate-800"
+                          />
+                        </div>
+                        <div className="col-span-1">
+                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Phone *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Mobile No"
+                            value={taxiOpPhone}
+                            onChange={(e) => setTaxiOpPhone(e.target.value)}
+                            className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full font-mono text-slate-800"
+                          />
+                        </div>
+                        <div className="col-span-1">
+                          <label className="text-[10px] font-bold text-gray-500 block mb-0.5">Support Email</label>
+                          <input
+                            type="email"
+                            placeholder="info@cab.com"
+                            value={taxiOpEmail}
+                            onChange={(e) => setTaxiOpEmail(e.target.value)}
+                            className="bg-white border border-gray-200 px-3 py-1.5 text-xs rounded-lg w-full text-slate-800"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-slate-950 text-white font-bold text-[10px] uppercase tracking-wider py-2 px-3 rounded-lg cursor-pointer transition-all flex items-center justify-center gap-1"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Save Taxi Company
+                    </button>
+                  </form>
+
+                  {/* Taxi Operator List */}
+                  <div className="space-y-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Registered Companies</p>
+                    
+                    {taxiCompanyList.length === 0 ? (
+                      <p className="text-xs text-gray-400 italic py-2">No registered taxi business operators.</p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                        {taxiCompanyList.map((tc) => (
+                          <div key={tc.id} className="p-3 bg-white border border-gray-100 rounded-xl flex justify-between items-center shadow-xs text-xs hover:border-gray-200 transition-all">
+                            <div className="space-y-0.5">
+                              <h5 className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                                {tc.companyName}
+                                {tc.isApproved && (
+                                  <span className="text-[9px] bg-indigo-50 text-indigo-600 border border-indigo-100 px-1 py-0.2 rounded font-bold">Authorized</span>
+                                )}
+                              </h5>
+                              <p className="text-[10px] text-gray-500 font-mono">PAN: {tc.panNumber} | Phone: {tc.contactPhone}</p>
+                              {tc.supportEmail && (
+                                <p className="text-[10px] text-gray-400 font-medium">Email: {tc.supportEmail}</p>
+                              )}
+                            </div>
+
+                            <button
+                              onClick={() => removeTaxiCompany(tc.id, tc.companyName)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title="Delete Taxi Operator Company"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+
             </div>
           )}
 
